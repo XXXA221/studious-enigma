@@ -1,0 +1,9 @@
+﻿# Codex workspace
+.codex/
+.agents/
+work/
+outputs/
+
+# OS
+.DS_Store
+Thumbs.db

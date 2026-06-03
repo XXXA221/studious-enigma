@@ -1,0 +1,282 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>植物生长实验室</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#f8f5f0;--card:#ffffff;--text:#5c5c5c;--text-light:#9b9b9b;
+  --green:#a3b899;--green-dark:#7d9b6e;--green-light:#c8d9c0;
+  --pink:#d4a5a5;--pink-dark:#c08b8b;--pink-light:#e8cece;
+  --blue:#a5b5d4;--brown:#b8a590;--soil:#8b7355;--soil-dark:#6b5a42;
+  --pot:#c4a882;--pot-dark:#a8906a;--gold:#d4b896;
+  --shadow:0 2px 12px rgba(0,0,0,.06);--shadow-lg:0 4px 24px rgba(0,0,0,.08);
+  --radius:16px;--radius-sm:10px;
+  --font:'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;display:flex;justify-content:center;align-items:center;padding:16px;-webkit-tap-highlight-color:transparent;user-select:none}
+.app{width:100%;max-width:420px;display:flex;flex-direction:column;gap:20px}
+.status-bar{display:flex;gap:12px}
+.status-item{flex:1;background:var(--card);border-radius:var(--radius-sm);padding:14px 12px;text-align:center;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:6px;transition:transform .2s}
+.status-icon{font-size:24px;line-height:1}
+.status-value{font-size:22px;font-weight:600;color:var(--text)}
+.status-label{font-size:12px;color:var(--text-light)}
+.status-bar-meter{height:4px;border-radius:2px;background:#eee;overflow:hidden;margin-top:2px}
+.status-bar-fill{height:100%;border-radius:2px;transition:width .5s ease}
+.status-bar-fill.water{background:var(--blue)}
+.status-bar-fill.sun{background:var(--gold)}
+.status-bar-fill.fert{background:var(--pink)}
+.plant-area{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow-lg);padding:30px 20px 10px;display:flex;flex-direction:column;align-items:center;position:relative;overflow:hidden;min-height:380px}
+.sun-overlay{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,rgba(255,240,200,.7),transparent 70%);opacity:0;pointer-events:none;transition:opacity .3s;z-index:5}
+.sun-overlay.active{opacity:1}
+.water-drops{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+.drop{position:absolute;top:-20px;width:8px;height:12px;background:var(--blue);border-radius:50% 50% 50% 50% / 60% 60% 40% 40%;animation:dropFall .8s ease-in forwards;opacity:.8}
+@keyframes dropFall{0%{transform:translateY(0);opacity:.9}70%{opacity:.6}100%{transform:translateY(340px);opacity:0}}
+.scene{position:relative;width:200px;height:300px;z-index:1}
+.plant-body{position:absolute;bottom:65px;left:50%;transform-origin:bottom center;animation:breathe 4s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:translateX(-50%) rotate(-1deg)}50%{transform:translateX(-50%) rotate(1deg)}}
+.stem{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:6px;background:var(--green-dark);border-radius:3px;transition:height .6s ease}
+.seed{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:14px;height:10px;background:var(--soil-dark);border-radius:50%;opacity:1;transition:opacity .5s}
+.bubble{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);width:6px;height:6px;background:rgba(139,115,85,.4);border-radius:50%;animation:bubbleUp 2s ease-out infinite}
+.bubble:nth-child(2){animation-delay:.7s}
+.bubble:nth-child(3){animation-delay:1.4s}
+@keyframes bubbleUp{0%{transform:translateX(-50%) translateY(0);opacity:0}20%{opacity:.5}100%{transform:translateX(-50%) translateY(-40px);opacity:0}}
+.leaf{position:absolute;width:28px;height:14px;border-radius:0 50% 50% 50%;transition:opacity .5s,transform .3s,background .5s;cursor:pointer}
+.scene[data-stage="0"] .leaf,.scene[data-stage="0"] .leaf-2,.scene[data-stage="0"] .leaf-3{opacity:0;pointer-events:none}
+.scene[data-stage="1"] .leaf{opacity:1}
+.scene[data-stage="1"] .leaf-2,.scene[data-stage="1"] .leaf-3{opacity:0;pointer-events:none}
+.scene[data-stage="2"] .leaf,.scene[data-stage="2"] .leaf-2{opacity:1}
+.scene[data-stage="2"] .leaf-3{opacity:0;pointer-events:none}
+.scene[data-stage="3"] .leaf,.scene[data-stage="3"] .leaf-2,.scene[data-stage="3"] .leaf-3{opacity:1}
+.scene[data-stage="4"] .leaf,.scene[data-stage="4"] .leaf-2,.scene[data-stage="4"] .leaf-3{opacity:1}
+.leaf-l1{bottom:50px;left:-12px;transform:rotate(-35deg);background:var(--green)}
+.leaf-r1{bottom:55px;right:-12px;transform:rotate(35deg) scaleX(-1);background:var(--green)}
+.leaf-l2{bottom:95px;left:-8px;transform:rotate(-30deg);background:var(--green)}
+.leaf-r2{bottom:100px;right:-8px;transform:rotate(30deg) scaleX(-1);background:var(--green)}
+.leaf-l3{bottom:140px;left:-6px;transform:rotate(-25deg);background:var(--green-light)}
+.leaf-r3{bottom:145px;right:-6px;transform:rotate(25deg) scaleX(-1);background:var(--green-light)}
+.leaf.shy{animation:leafShy .6s ease}
+@keyframes leafShy{0%{transform:scale(1)}30%{transform:scale(.5)}70%{transform:scale(1.05)}100%{transform:scale(1)}}
+.leaf.heart{width:32px;height:28px;border-radius:50% 50% 0 0;background:var(--pink);clip-path:polygon(50% 15%,80% 0,100% 25%,50% 100%,0 25%,20% 0)}
+.leaf.curled{border-radius:30% 70% 70% 30% / 30% 30% 70% 70%}
+.leaf.glowing{animation:leafGlow 2s ease-in-out infinite}
+@keyframes leafGlow{0%,100%{filter:drop-shadow(0 0 3px rgba(255,255,180,.4))}50%{filter:drop-shadow(0 0 10px rgba(255,255,180,.8)) drop-shadow(0 0 20px rgba(255,255,180,.4))}}
+.flower-group{position:absolute;bottom:175px;left:50%;transform:translateX(-50%);opacity:0;transition:opacity .5s,transform .5s}
+.scene[data-stage="3"] .flower-group,.scene[data-stage="4"] .flower-group{opacity:1}
+.flower-group.blooming{animation:bloomIn .8s ease}
+@keyframes bloomIn{0%{transform:translateX(-50%) scale(0);opacity:0}60%{transform:translateX(-50%) scale(1.15)}100%{transform:translateX(-50%) scale(1);opacity:1}}
+.petal{position:absolute;width:16px;height:16px;background:var(--pink);border-radius:50%;transform-origin:center 20px}
+.petal:nth-child(1){transform:rotate(0deg) translateY(-12px)}
+.petal:nth-child(2){transform:rotate(72deg) translateY(-12px)}
+.petal:nth-child(3){transform:rotate(144deg) translateY(-12px)}
+.petal:nth-child(4){transform:rotate(216deg) translateY(-12px)}
+.petal:nth-child(5){transform:rotate(288deg) translateY(-12px)}
+.flower-center{position:absolute;width:12px;height:12px;background:#f5d98e;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%)}
+.fruit{position:absolute;width:10px;height:10px;background:#e8a87c;border-radius:50%;opacity:0;transition:opacity .5s}
+.scene[data-stage="4"] .fruit{opacity:1}
+.fruit-1{bottom:120px;left:8px}
+.fruit-2{bottom:90px;right:10px}
+.pot-group{position:absolute;bottom:0;left:50%;transform:translateX(-50%);z-index:2}
+.pot{width:100px;height:70px;background:linear-gradient(135deg,var(--pot),var(--pot-dark));clip-path:polygon(12% 0,88% 0,100% 100%,0 100%);border-radius:0 0 8px 8px;position:relative}
+.pot-rim{position:absolute;top:-6px;left:-6px;right:-6px;height:14px;background:var(--pot);border-radius:4px}
+.soil-surface{position:absolute;top:4px;left:50%;transform:translateX(-50%);width:80px;height:22px;background:var(--soil);border-radius:50%;transition:background .5s}
+.soil-surface.wet{background:var(--soil-dark)}
+.stage-flash{position:absolute;inset:0;background:radial-gradient(circle,rgba(255,255,255,.8),transparent 60%);opacity:0;pointer-events:none;z-index:4}
+.stage-flash.active{animation:flashBoom .8s ease-out}
+@keyframes flashBoom{0%{opacity:0}40%{opacity:1}100%{opacity:0}}
+.plant-info{text-align:center;margin-top:8px}
+.plant-name{font-size:18px;font-weight:600;cursor:pointer;padding:4px 12px;border-radius:20px;transition:background .2s}
+.plant-name:hover{background:rgba(0,0,0,.03)}
+.stage-badge{display:inline-block;font-size:13px;color:var(--text-light);background:var(--bg);padding:4px 14px;border-radius:20px;margin-top:4px}
+.growth-progress{width:200px;height:4px;background:#eee;border-radius:2px;margin:10px auto 0;overflow:hidden}
+.growth-progress-fill{height:100%;border-radius:2px;background:var(--green);transition:width .8s ease}
+.mutations{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px}
+.mutation-tag{font-size:11px;padding:3px 10px;border-radius:12px;background:var(--pink-light);color:var(--pink-dark);display:flex;align-items:center;gap:3px}
+.mutation-tag.rare{background:linear-gradient(135deg,#fff8d6,#ffe0a0);color:#b8860b}
+.actions{display:flex;gap:10px}
+.btn{border:none;cursor:pointer;font-family:var(--font);font-size:15px;font-weight:500;border-radius:var(--radius-sm);padding:14px 10px;transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:var(--shadow)}
+.btn-action{flex:1;background:var(--card);color:var(--text)}
+.btn-action:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.btn-action:active{transform:scale(.97)}
+.btn-action:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.5)}
+.btn-action:disabled:hover{transform:none;box-shadow:var(--shadow)}
+.btn-icon{font-size:28px;line-height:1}
+.btn-label{font-size:13px;color:var(--text-light)}
+.btn-count{font-size:11px;color:var(--text-light);margin-top:-2px}
+.bottom-actions{display:flex;gap:8px}
+.btn-small{flex:1;background:var(--card);border:none;cursor:pointer;font-family:var(--font);font-size:13px;color:var(--text-light);padding:10px 6px;border-radius:var(--radius-sm);box-shadow:var(--shadow);transition:all .2s;display:flex;align-items:center;justify-content:center;gap:4px}
+.btn-small:hover{color:var(--text);transform:translateY(-1px)}
+.btn-small.danger{color:#c9a0a0}
+.btn-small.danger:hover{color:#b05050;background:#fff5f5}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .25s;padding:20px}
+.modal-overlay.open{opacity:1;pointer-events:auto}
+.modal{background:var(--card);border-radius:var(--radius);padding:24px;width:100%;max-width:360px;box-shadow:0 8px 40px rgba(0,0,0,.15);transform:translateY(20px);transition:transform .25s}
+.modal-overlay.open .modal{transform:translateY(0)}
+.modal h3{font-size:18px;margin-bottom:16px;text-align:center}
+.modal input{width:100%;padding:12px;border:2px solid #eee;border-radius:var(--radius-sm);font-size:15px;font-family:var(--font);outline:none;transition:border-color .2s}
+.modal input:focus{border-color:var(--green)}
+.modal-btns{display:flex;gap:8px;margin-top:16px}
+.modal-btns button{flex:1;padding:10px;border:none;border-radius:var(--radius-sm);font-size:14px;cursor:pointer;font-family:var(--font);transition:all .2s}
+.btn-primary{background:var(--green);color:#fff}
+.btn-primary:hover{background:var(--green-dark)}
+.btn-cancel{background:#eee;color:var(--text-light)}
+.btn-cancel:hover{background:#ddd}
+.encyclopedia-list{max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.encyclopedia-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:var(--radius-sm);background:var(--bg)}
+.encyclopedia-item.locked{opacity:.4}
+.encyclopedia-icon{font-size:28px}
+.encyclopedia-info{flex:1}
+.encyclopedia-name{font-size:14px;font-weight:500}
+.encyclopedia-desc{font-size:12px;color:var(--text-light)}
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-100px);background:var(--text);color:#fff;padding:10px 24px;border-radius:24px;font-size:14px;z-index:200;transition:transform .35s cubic-bezier(.34,1.56,.64,1);pointer-events:none}
+.toast.show{transform:translateX(-50%) translateY(0)}
+@media(max-width:400px){
+  .app{gap:14px}
+  .status-item{padding:10px 8px}
+  .status-value{font-size:18px}
+  .status-icon{font-size:20px}
+  .plant-area{min-height:340px;padding:24px 16px 8px}
+  .scene{width:170px;height:260px}
+  .pot{width:85px;height:60px}
+  .soil-surface{width:68px;height:18px}
+  .leaf{width:24px;height:12px}
+  .leaf-l1{bottom:42px;left:-10px}
+  .leaf-r1{bottom:46px;right:-10px}
+  .leaf-l2{bottom:80px;left:-6px}
+  .leaf-r2{bottom:84px;right:-6px}
+  .leaf-l3{bottom:118px;left:-4px}
+  .leaf-r3{bottom:122px;right:-4px}
+  .flower-group{bottom:148px}
+  .btn{padding:12px 8px;font-size:13px}
+  .btn-icon{font-size:24px}
+}
+@media(min-width:600px){.plant-area{min-height:420px}.scene{width:220px;height:340px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="status-bar">
+    <div class="status-item"><span class="status-icon">💧</span><span class="status-value" id="waterVal">50</span><span class="status-label">水分</span><div class="status-bar-meter"><div class="status-bar-fill water" id="waterBar" style="width:50%"></div></div></div>
+    <div class="status-item"><span class="status-icon">☀️</span><span class="status-value" id="sunVal">50</span><span class="status-label">光照</span><div class="status-bar-meter"><div class="status-bar-fill sun" id="sunBar" style="width:50%"></div></div></div>
+    <div class="status-item"><span class="status-icon">🧪</span><span class="status-value" id="fertVal">3</span><span class="status-label">肥料</span><div class="status-bar-meter"><div class="status-bar-fill fert" id="fertBar" style="width:30%"></div></div></div>
+  </div>
+  <div class="plant-area" id="plantArea">
+    <div class="sun-overlay" id="sunOverlay"></div>
+    <div class="water-drops" id="waterDrops"></div>
+    <div class="stage-flash" id="stageFlash"></div>
+    <div class="scene" id="scene" data-stage="0">
+      <div class="plant-body">
+        <div class="stem" id="stem"></div>
+        <div class="seed" id="seed"></div>
+        <div class="bubble"></div><div class="bubble"></div><div class="bubble"></div>
+        <div class="leaf leaf-1 leaf-l1" data-leaf="1"></div>
+        <div class="leaf leaf-1 leaf-r1" data-leaf="2"></div>
+        <div class="leaf leaf-2 leaf-l2" data-leaf="3"></div>
+        <div class="leaf leaf-2 leaf-r2" data-leaf="4"></div>
+        <div class="leaf leaf-3 leaf-l3" data-leaf="5"></div>
+        <div class="leaf leaf-3 leaf-r3" data-leaf="6"></div>
+        <div class="flower-group" id="flowerGroup">
+          <div class="petal"></div><div class="petal"></div><div class="petal"></div><div class="petal"></div><div class="petal"></div>
+          <div class="flower-center"></div>
+        </div>
+        <div class="fruit fruit-1"></div><div class="fruit fruit-2"></div>
+      </div>
+      <div class="pot-group"><div class="pot-rim"></div><div class="soil-surface" id="soilSurface"></div><div class="pot"></div></div>
+    </div>
+    <div class="plant-info">
+      <div class="plant-name" id="plantName" title="点击改名">🌿 我的小植物</div>
+      <div class="stage-badge" id="stageBadge">🌱 种子期</div>
+      <div class="growth-progress"><div class="growth-progress-fill" id="growthBar" style="width:0%"></div></div>
+      <div class="mutations" id="mutations"></div>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn btn-action" id="btnWater"><span class="btn-icon">💧</span><span class="btn-label">浇水</span><span class="btn-count" id="waterCount">剩余 3 次</span></button>
+    <button class="btn btn-action" id="btnSun"><span class="btn-icon">☀️</span><span class="btn-label">晒太阳</span><span class="btn-count" id="sunCount">剩余 2 次</span></button>
+    <button class="btn btn-action" id="btnFertilize"><span class="btn-icon">🧪</span><span class="btn-label">施肥</span><span class="btn-count" id="fertCount">剩余 1 次</span></button>
+  </div>
+  <div class="bottom-actions">
+    <button class="btn-small" id="btnRename">✏️ 起名</button>
+    <button class="btn-small" id="btnShare">📤 分享</button>
+    <button class="btn-small" id="btnEncyclopedia">📖 图鉴</button>
+    <button class="btn-small danger" id="btnReplant">🔄 重新种植</button>
+  </div>
+</div>
+<div class="modal-overlay" id="modalRename">
+  <div class="modal"><h3>给你的植物起个名字</h3><input type="text" id="inputName" maxlength="12" placeholder="输入名字…"><div class="modal-btns"><button class="btn-cancel" id="btnCancelRename">取消</button><button class="btn-primary" id="btnConfirmRename">确定</button></div></div>
+</div>
+<div class="modal-overlay" id="modalEncyclopedia">
+  <div class="modal"><h3>📖 植物图鉴</h3><div class="encyclopedia-list" id="encyclopediaList"></div><div class="modal-btns"><button class="btn-primary" id="btnCloseEncyclopedia">关闭</button></div></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const STAGES=[
+{name:'🌱 种子期',threshold:0,stemH:0,desc:'土壤里的种子在沉睡…'},
+{name:'🌿 发芽期',threshold:360,stemH:50,desc:'嫩芽破土而出！'},
+{name:'🪴 成长期',threshold:2160,stemH:120,desc:'叶片舒展，茁壮成长'},
+{name:'🌸 开花期',threshold:8640,stemH:180,desc:'花苞绽放，花开正好'},
+{name:'🍎 成熟期',threshold:25920,stemH:240,desc:'果实累累，圆满成熟'}];
+const DAILY_LIMITS={water:3,sun:2,fertilize:1};
+const ACTION_AMOUNTS={water:10,sun:15};
+const GROWTH_BASE=1,DEPLETE_WATER=2,DEPLETE_SUN=1,TICK_MS=10000,MAX_OFFLINE_TICKS=2000;
+const ALL_MUTATIONS=[
+{id:'color:pink',icon:'💗',name:'粉色叶片',desc:'叶片变成了柔和的粉色',category:'color'},
+{id:'color:purple',icon:'💜',name:'紫色叶片',desc:'叶片变成了神秘的紫色',category:'color'},
+{id:'color:blue',icon:'💙',name:'蓝色叶片',desc:'叶片变成了静谧的蓝色',category:'color'},
+{id:'shape:heart',icon:'💚',name:'心形叶子',desc:'长出了可爱的心形叶片',category:'shape'},
+{id:'shape:curled',icon:'🌀',name:'卷叶',desc:'叶片自然卷曲，别具一格',category:'shape'},
+{id:'rare:glow',icon:'✨',name:'发光叶片',desc:'叶片散发出微弱的荧光',category:'rare'}];
+function getToday(){return new Date().toDateString()}
+function createDefaultState(){return{water:50,sunlight:50,fertilizer:3,waterUsedToday:0,sunUsedToday:0,fertilizerUsedToday:0,growthPoints:0,stage:0,mutations:[],unlockedMutations:[],plantName:'我的小植物',lastTickTime:Date.now(),currentDate:getToday()}}
+function loadState(){try{const r=localStorage.getItem('plantLabState');if(r)return{...createDefaultState(),...JSON.parse(r)}}catch(e){}return createDefaultState()}
+function saveState(s){localStorage.setItem('plantLabState',JSON.stringify(s))}
+let state=loadState();
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const elWaterVal=$('#waterVal'),elSunVal=$('#sunVal'),elFertVal=$('#fertVal'),elWaterBar=$('#waterBar'),elSunBar=$('#sunBar'),elFertBar=$('#fertBar'),elScene=$('#scene'),elStem=$('#stem'),elSeed=$('#seed'),elFlowerGroup=$('#flowerGroup'),elPlantName=$('#plantName'),elStageBadge=$('#stageBadge'),elGrowthBar=$('#growthBar'),elMutations=$('#mutations'),elSoil=$('#soilSurface'),elSunOverlay=$('#sunOverlay'),elWaterDrops=$('#waterDrops'),elStageFlash=$('#stageFlash'),elBtnWater=$('#btnWater'),elBtnSun=$('#btnSun'),elBtnFertilize=$('#btnFertilize'),elWaterCount=$('#waterCount'),elSunCount=$('#sunCount'),elFertCount=$('#fertCount'),elToast=$('#toast');
+let toastTimer=null;
+function showToast(msg){elToast.textContent=msg;elToast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>elToast.classList.remove('show'),2000)}
+function getGrowthRate(){let rate=GROWTH_BASE;const w=state.water>=50,s=state.sunlight>=50;if(w&&s)rate*=2.25;else if(w||s)rate*=1.5;return rate}
+function triggerRandomMutationSilent(){const av=ALL_MUTATIONS.filter(m=>!state.mutations.find(x=>x===m.id));if(!av.length)return;const p=av[Math.floor(Math.random()*av.length)];state.mutations.push(p.id);if(!state.unlockedMutations.includes(p.id))state.unlockedMutations.push(p.id)}
+function triggerRandomMutation(){const av=ALL_MUTATIONS.filter(m=>!state.mutations.find(x=>x===m.id));if(!av.length)return;const p=av[Math.floor(Math.random()*av.length)];state.mutations.push(p.id);if(!state.unlockedMutations.includes(p.id))state.unlockedMutations.push(p.id);applyMutationVisual(p);saveState(state);showToast('🎉 获得新变异：'+p.name)}
+function applyMutationVisual(mutation){const leaves=$$('.leaf');if(mutation.category==='color'){const cm={'color:pink':'var(--pink)','color:purple':'#c4a5d4','color:blue':'var(--blue)'};const clr=cm[mutation.id]||'var(--green)';const idx=Math.floor(Math.random()*leaves.length);leaves[idx].style.background=clr}else if(mutation.category==='shape'){const idx=Math.floor(Math.random()*leaves.length);if(mutation.id==='shape:heart')leaves[idx].classList.add('heart');else if(mutation.id==='shape:curled')leaves[idx].classList.add('curled')}else if(mutation.category==='rare'){const idx=Math.floor(Math.random()*leaves.length);leaves[idx].classList.add('glowing')}}
+function applyAllMutations(){$$('.leaf').forEach(l=>{l.classList.remove('heart','curled','glowing');l.style.background=''});state.mutations.forEach(mid=>{const m=ALL_MUTATIONS.find(x=>x.id===mid);if(m)applyMutationVisual(m)})}
+function onStageUp(){elStageFlash.classList.add('active');setTimeout(()=>elStageFlash.classList.remove('active'),800);if(state.stage===3)setTimeout(()=>elFlowerGroup.classList.add('blooming'),200);showToast(STAGES[state.stage].name+' — '+STAGES[state.stage].desc)}
+function updateUI(){
+elWaterVal.textContent=state.water;elSunVal.textContent=state.sunlight;elFertVal.textContent=state.fertilizer;
+elWaterBar.style.width=state.water+'%';elSunBar.style.width=state.sunlight+'%';elFertBar.style.width=(state.fertilizer*10)+'%';
+const s=STAGES[state.stage];elScene.dataset.stage=state.stage;elStem.style.height=s.stemH+'px';
+elSeed.style.opacity=state.stage===0?'1':'0';elStageBadge.textContent=s.name;
+if(state.stage<STAGES.length-1){const cur=STAGES[state.stage].threshold,nxt=STAGES[state.stage+1].threshold;elGrowthBar.style.width=Math.min(100,Math.max(0,((state.growthPoints-cur)/(nxt-cur))*100))+'%'}else elGrowthBar.style.width='100%';
+elPlantName.textContent=(state.mutations.length>0?'✨ ':'🌿 ')+state.plantName;
+elMutations.innerHTML=state.mutations.map(mid=>{const m=ALL_MUTATIONS.find(x=>x.id===mid);if(!m)return'';const cls=m.category==='rare'?'mutation-tag rare':'mutation-tag';return'<span class="'+cls+'">'+m.icon+' '+m.name+'</span>'}).join('');
+updateButtonStates()}
+function updateButtonStates(){const wr=DAILY_LIMITS.water-state.waterUsedToday,sr=DAILY_LIMITS.sun-state.sunUsedToday,fr=DAILY_LIMITS.fertilize-state.fertilizerUsedToday;elBtnWater.disabled=wr<=0;elBtnSun.disabled=sr<=0;elBtnFertilize.disabled=fr<=0||state.fertilizer<=0;elWaterCount.textContent='剩余 '+wr+' 次';elSunCount.textContent='剩余 '+sr+' 次';elFertCount.textContent='剩余 '+fr+' 次'}
+function processTick(){const today=getToday();if(state.currentDate!==today){state.currentDate=today;state.waterUsedToday=0;state.sunUsedToday=0;state.fertilizerUsedToday=0;state.fertilizer+=1}state.water=Math.max(0,state.water-DEPLETE_WATER);state.sunlight=Math.max(0,state.sunlight-DEPLETE_SUN);if(state.water>0&&state.sunlight>0){state.growthPoints+=getGrowthRate();if(state.stage<STAGES.length-1){const nt=STAGES[state.stage+1].threshold;if(state.growthPoints>=nt){state.stage++;onStageUp()}}if(Math.random()<0.05)triggerRandomMutation()}state.lastTickTime=Date.now();saveState(state);updateUI()}
+function calculateOfflineProgress(){const now=Date.now();let ticks=Math.floor((now-state.lastTickTime)/TICK_MS);ticks=Math.min(ticks,MAX_OFFLINE_TICKS);for(let i=0;i<ticks;i++){const today=getToday();if(state.currentDate!==today){state.currentDate=today;state.waterUsedToday=0;state.sunUsedToday=0;state.fertilizerUsedToday=0;state.fertilizer+=1}state.water=Math.max(0,state.water-DEPLETE_WATER);state.sunlight=Math.max(0,state.sunlight-DEPLETE_SUN);if(state.water>0&&state.sunlight>0){state.growthPoints+=getGrowthRate();if(state.stage<STAGES.length-1&&state.growthPoints>=STAGES[state.stage+1].threshold)state.stage++;if(Math.random()<0.05)triggerRandomMutationSilent()}}state.lastTickTime=now-((now-state.lastTickTime)%TICK_MS);saveState(state);updateUI()}
+function doWater(){if(state.waterUsedToday>=DAILY_LIMITS.water)return;state.waterUsedToday++;state.water=Math.min(100,state.water+ACTION_AMOUNTS.water);spawnWaterDrops();elSoil.classList.add('wet');setTimeout(()=>elSoil.classList.remove('wet'),1500);saveState(state);updateUI()}
+function doSun(){if(state.sunUsedToday>=DAILY_LIMITS.sun)return;state.sunUsedToday++;state.sunlight=Math.min(100,state.sunlight+ACTION_AMOUNTS.sun);elSunOverlay.classList.add('active');setTimeout(()=>elSunOverlay.classList.remove('active'),1200);saveState(state);updateUI()}
+function doFertilize(){if(state.fertilizerUsedToday>=DAILY_LIMITS.fertilize||state.fertilizer<=0)return;state.fertilizerUsedToday++;state.fertilizer--;state.growthPoints+=getGrowthRate()*60;if(Math.random()<0.20)triggerRandomMutation();if(state.stage<STAGES.length-1&&state.growthPoints>=STAGES[state.stage+1].threshold){state.stage++;onStageUp()}saveState(state);updateUI();showToast('🧪 施肥成功！生长大幅加速')}
+function spawnWaterDrops(){for(let i=0;i<8;i++){const d=document.createElement('div');d.className='drop';d.style.left=(30+Math.random()*40)+'%';d.style.animationDelay=(i*0.08)+'s';elWaterDrops.appendChild(d);setTimeout(()=>d.remove(),1000)}}
+$$('.leaf').forEach(leaf=>{leaf.addEventListener('click',e=>{e.stopPropagation();leaf.classList.add('shy');setTimeout(()=>leaf.classList.remove('shy'),600)})});
+elBtnWater.addEventListener('click',doWater);elBtnSun.addEventListener('click',doSun);elBtnFertilize.addEventListener('click',doFertilize);
+$('#btnRename').addEventListener('click',()=>{$('#inputName').value=state.plantName;$('#modalRename').classList.add('open');setTimeout(()=>$('#inputName').focus(),300)});
+$('#btnCancelRename').addEventListener('click',()=>$('#modalRename').classList.remove('open'));
+$('#btnConfirmRename').addEventListener('click',()=>{const n=$('#inputName').value.trim();if(n){state.plantName=n;saveState(state);updateUI();showToast('✅ 名字已更新')}$('#modalRename').classList.remove('open')});
+$('#inputName').addEventListener('keydown',e=>{if(e.key==='Enter')$('#btnConfirmRename').click()});
+$('#plantName').addEventListener('click',()=>$('#btnRename').click());
+$('#btnShare').addEventListener('click',()=>{const s=STAGES[state.stage];const txt='🌿 我的植物「'+state.plantName+'」正处于 '+s.name+'！\n'+(state.mutations.length>0?'已解锁 '+state.mutations.length+' 种变异 ✨\n':'')+'来一起种植物吧～';if(navigator.share)navigator.share({title:'植物生长实验室',text:txt}).catch(()=>{});else navigator.clipboard.writeText(txt).then(()=>showToast('📋 已复制分享文案')).catch(()=>showToast('分享失败，请手动复制'))});
+function renderEncyclopedia(){$('#encyclopediaList').innerHTML=ALL_MUTATIONS.map(m=>{const u=state.unlockedMutations.includes(m.id);return'<div class="encyclopedia-item'+(u?'':' locked')+'"><span class="encyclopedia-icon">'+(u?m.icon:'❓')+'</span><div class="encyclopedia-info"><div class="encyclopedia-name">'+(u?m.name:'???')+'</div><div class="encyclopedia-desc">'+(u?m.desc:'尚未解锁')+'</div></div></div>'}).join('')}
+$('#btnEncyclopedia').addEventListener('click',()=>{renderEncyclopedia();$('#modalEncyclopedia').classList.add('open')});
+$('#btnCloseEncyclopedia').addEventListener('click',()=>$('#modalEncyclopedia').classList.remove('open'));
+document.querySelectorAll('.modal-overlay').forEach(ov=>{ov.addEventListener('click',e=>{if(e.target===ov)ov.classList.remove('open')})});
+$('#btnReplant').addEventListener('click',()=>{if(confirm('确定要重新种植吗？当前植物将被清除。')){state=createDefaultState();state.lastTickTime=Date.now();state.currentDate=getToday();saveState(state);applyAllMutations();updateUI();elFlowerGroup.classList.remove('blooming');showToast('🔄 已重新种植')}});
+let tickInterval=null;
+function startTicking(){if(tickInterval)clearInterval(tickInterval);tickInterval=setInterval(processTick,TICK_MS)}
+function init(){calculateOfflineProgress();applyAllMutations();updateUI();startTicking();if(state.stage>=3)elFlowerGroup.classList.add('blooming')}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){calculateOfflineProgress();applyAllMutations()}});
+init();
+</script>
+</body>
+</html>
